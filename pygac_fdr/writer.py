@@ -455,12 +455,10 @@ class GlobalAttributeComposer:
     def _compute_global_attrs(self):
         ch_attrs = self._get_channel_attrs()
         start_time, end_time = _get_temp_cov(self.scene)
-        time_cov_start, time_cov_end = TIME_COVERAGE[
-            get_gcmd_platform_name(ch_attrs["platform_name"], with_category=False)
-        ]
+        platform_name = ch_attrs["platform_name"]
         resol = ch_attrs["resolution"]  # all channels have the same resolution
         global_attrs = {
-            "platform": get_gcmd_platform_name(ch_attrs["platform_name"]),
+            "platform": get_gcmd_platform_name(platform_name),
             "instrument": get_gcmd_instrument_name(ch_attrs["sensor"]),
             "date_created": datetime.now().isoformat(),
             "start_time": start_time.strftime(TIME_FMT).data,
@@ -480,10 +478,15 @@ class GlobalAttributeComposer:
             "geospatial_lat_units": "degrees_north",
             "geospatial_lon_resolution": "{} meters".format(resol),
             "geospatial_lat_resolution": "{} meters".format(resol),
-            "time_coverage_start": time_cov_start.strftime(TIME_FMT),
             "orbital_parameters": ch_attrs.get("orbital_parameters", {}),
         }
-        if time_cov_end:  # Otherwise still operational
+        platform = get_gcmd_platform_name(platform_name, with_category=False)
+        time_cov_start, time_cov_end = TIME_COVERAGE.get(platform, (None, None))
+        if time_cov_start is None and time_cov_end is None:
+            LOG.warning("No time coverage available for %s", platform)
+        if time_cov_start is not None:
+            global_attrs["time_coverage_start"] = time_cov_start.strftime(TIME_FMT)
+        if time_cov_end is not None:
             global_attrs["time_coverage_end"] = time_cov_end.strftime(TIME_FMT)
         return global_attrs
 
