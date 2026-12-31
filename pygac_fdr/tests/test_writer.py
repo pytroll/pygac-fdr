@@ -9,6 +9,7 @@ import xarray as xr
 from pyresample.geometry import SwathDefinition
 from satpy.tests.utils import make_dataid
 
+from pygac_fdr.metadata import TIME_COVERAGE
 from pygac_fdr.writer import DEFAULT_ENCODING, NetcdfWriter
 
 
@@ -240,6 +241,18 @@ class TestNetcdfWriter:
         with xr.open_dataset(output_file) as written:
             self._drop_dynamic_attrs(written.attrs)
             xr.testing.assert_identical(written, expected)
+
+    def test_write_without_time_coverage(
+        self, writer, scene, expected, monkeypatch, tmp_path, caplog
+    ):
+        monkeypatch.delitem(TIME_COVERAGE, "NOAA-15")
+        expected.attrs.pop("time_coverage_start")
+        writer.output_dir = tmp_path
+
+        with xr.open_dataset(writer.write(scene)) as written:
+            self._drop_dynamic_attrs(written.attrs)
+            xr.testing.assert_identical(written, expected)
+        assert "NOAA-15" in caplog.text
 
     def _drop_dynamic_attrs(self, attrs):
         for drop_attrs in [
